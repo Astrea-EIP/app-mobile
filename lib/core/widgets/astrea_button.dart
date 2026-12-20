@@ -54,7 +54,8 @@ class AstreaButton extends StatelessWidget {
          key: key,
        );
 
-  /// White button with a soft 1.5 px border (Figma "Button / Secondary").
+  /// White button with a 1.5 px strong border (Figma "Button / Secondary"):
+  /// `border-strong` keeps the outline at 3:1 against the page (WCAG 1.4.11).
   const AstreaButton.secondary({
     required String label,
     required VoidCallback? onPressed,
@@ -192,7 +193,7 @@ class AstreaButton extends StatelessWidget {
             disabledForegroundColor: AppColors.muted,
             minimumSize: Size(isFullWidth ? double.infinity : 0, 52),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            side: const BorderSide(color: AppColors.border, width: 1.5),
+            side: const BorderSide(color: AppColors.borderStrong, width: 1.5),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
