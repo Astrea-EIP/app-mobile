@@ -124,6 +124,29 @@ void main() {
       );
       handle.dispose();
     });
+
+    testWidgets('secondary variant is outlined with the strong border', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: AstreaButton.secondary(
+              label: 'Continuer avec Google',
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+
+      final OutlinedButton button = tester.widget<OutlinedButton>(
+        find.byType(OutlinedButton),
+      );
+      final BorderSide? side = button.style?.side?.resolve(<WidgetState>{});
+      expect(side?.color, AppColors.borderStrong);
+      expect(side?.width, 1.5);
+    });
   });
 
   group('AstreaToggleTile', () {
