@@ -26,7 +26,8 @@ lib/
 ├── core/
 │   ├── network/                # Client HTTP Astrea (token anonyme) et constantes d'API
 │   ├── theme/                  # Fondations Figma, design tokens, typographie, accessibilité
-│   └── widgets/                # Composants transversaux partagés
+│   ├── widgets/                # Composants transversaux partagés
+│   └── consent_texts.dart      # Libellés du consentement (accord, retrait) partagés entre les écrans
 ├── features/
 │   ├── auth/                   # Connexion / inscription, session conservée entre deux lancements
 │   │   ├── data/
@@ -43,7 +44,7 @@ lib/
 │   │       └── repositories/   # ItineraryRepository (contrat) & HttpItineraryRepository
 │   ├── map/                    # Carte de base (maplibre_gl, style vectoriel CARTO Positron comme le prototype) centrée sur la position (geolocator)
 │   │   ├── data/               # UserLocation, LocationException, LocationRepository (contrat) & GeolocatorLocationRepository
-│   │   └── presentation/       # MapBloc (permission, GPS, position), MapScreen et écrans de repli
+│   │   └── presentation/       # MapBloc (permission, GPS, position), MapScreen, écrans de repli et alertes de carte (MapAlert)
 │   └── onboarding/             # Module profil d'accessibilité utilisateur
 │       ├── data/
 │       │   ├── models/         # Modèles de données immuables & validation métier
@@ -256,7 +257,7 @@ Pour garantir la maintenabilité et éviter toute duplication de code à travers
 - **`AstreaButton`** : Bouton universel accessible conforme RGAA (hauteur min 52 dp, ratio contraste certifié 5.55:1, spinner de chargement intégré, gestion de texte flexible prévenant l'overflow).
   - `AstreaButton.primary` : Bouton vert d'action principale (`#4CAF50`).
   - `AstreaButton.outlined` : Bouton secondaire avec bordure contrastée.
-  - `AstreaButton.secondary` : Bouton blanc à bordure douce de 1,5 px (« Continuer avec Google » dans la maquette).
+  - `AstreaButton.secondary` : Bouton blanc à bordure contrastée de 1,5 px (`borderStrong`, ≥ 3:1), par exemple « Continuer avec Google ».
   - `AstreaButton.text` : Bouton discret pour actions secondaires.
 - **`AstreaTextField`** : Champ de saisie de 48 dp (bordure forte de 1,5 px, rayon 10, placeholder atténué), avec état d'erreur (bordure et message en couleur `error`) et état de focus.
 - **`AstreaSegmentedControl`** : Sélecteur segmenté de 52 dp, segment actif surélevé sur fond blanc (« Se connecter » / « Créer un compte »).
@@ -265,14 +266,23 @@ Pour garantir la maintenabilité et éviter toute duplication de code à travers
 - **`AstreaSegmentedProgressBar`** : Stepper de progression à dégradé de marque continu (`#43A047` → `#FFA726`) via `ShaderMask`.
 - **`AstreaAppBar`** : Barre supérieure standardisée avec titre 'Astrea', séparateur centré et sous-titre de contexte.
 
+### Alertes de carte (`features/map/presentation/widgets/map_alert.dart`)
+
+Composants Figma « PanneauAlerteCarte » et « PastilleAlerte » : ils signalent un problème sans masquer la carte. **Ils ne sont pas encore affichés sur la carte** : le branchement fera l'objet d'une issue dédiée.
+
+- **`MapAlertType`** : les quatre cas de la maquette (`offline`, `serverError`, `locationDenied`, `noAccessibleRoute`), chacun avec son icône, ses textes et ses libellés d'action.
+- **`MapAlert`** : bascule entre le panneau et la pastille. Le focus passe à la pastille après « Réduire l'alerte », puis revient au titre du panneau à la réouverture. La transition de 200 ms est supprimée quand l'appareil demande de réduire les animations.
+- **`MapAlertPanel`** : carte à liseré dégradé (`GradientAccentCard`, bordure `borderStrong`) avec titre, message, action principale, action secondaire et lien facultatifs. Le panneau est annoncé aux lecteurs d'écran (`liveRegion`) et suit l'ordre de lecture de la maquette.
+- **`MapAlertPill`** : pastille d'au moins 48 dp de haut, annoncée comme un bouton (« Hors ligne, toucher pour rouvrir »).
+
 ---
 
-## Stratégie de Tests (168 tests automatisés · 100% de réussite)
+## Stratégie de Tests (184 tests automatisés · 100% de réussite)
 
 La suite de tests automatisée couvre 100% de la chaîne de valeur :
 
 1. **Tests Unitaires Thème** (`test/core/theme/app_theme_test.dart`) : Conformité des tokens de couleurs, espacements, rayons et typographie.
-2. **Tests des Composants Réutilisables** (`test/core/widgets/astrea_widgets_test.dart`) : Comportement des boutons (primary, outlined, text, loading, disabled), tuiles de toggle, cartes sélectionnables, barre de progression et AppBar.
+2. **Tests des Composants Réutilisables** (`test/core/widgets/astrea_widgets_test.dart`) : Comportement des boutons (primary, outlined, secondary, text, loading, disabled), tuiles de toggle, cartes sélectionnables, barre de progression et AppBar. `test/core/consent_texts_test.dart` vérifie les libellés du consentement.
 3. **Tests Unitaires Modèles** (`test/features/onboarding/data/models/accessibility_profile_test.dart`) : Sérialisation JSON, valeurs limites des dimensions, égalité immuable.
 4. **Tests Unitaires Repository** (`test/features/onboarding/data/repositories/profile_repository_test.dart`) : Persistance en mémoire et gestion des erreurs de communication.
 5. **Tests Unitaires BLoC** (`test/features/onboarding/presentation/bloc/profile_bloc_test.dart`) : Transitions d'état, validation conditionnelle et flux d'erreurs.
@@ -295,6 +305,7 @@ La suite de tests automatisée couvre 100% de la chaîne de valeur :
    - `presentation/bloc/auth_bloc_test.dart` : démarrage avec et sans token, token invalide supprimé, panne technique, connexion, inscription, erreurs, déconnexion locale même si l'API échoue.
    - `presentation/screens/auth_screen_test.dart` : contenu fidèle à la maquette, écarts de mise en page (champs de 48 dp, espacement de 12 dp), erreurs de validation, identifiants invalides, connexion et inscription complètes jusqu'à l'onboarding, changement d'onglet.
    - `test/widget_test.dart` : démarrage sur l'écran de connexion sans token, saut de la connexion avec un token valide.
+10. **Tests des Alertes de Carte** (`test/features/map/presentation/widgets/map_alert_test.dart`) : contenu de chaque type, actions facultatives masquées, annonce et ordre de lecture, bordure contrastée et cibles de 48 dp, réduction en pastille et réouverture avec le focus, transition supprimée quand les animations sont réduites.
 
 ```bash
 # Exécution de la suite de tests
