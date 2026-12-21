@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:astrea/core/router/app_routes.dart';
 import 'package:astrea/core/theme/app_theme.dart';
 import 'package:astrea/core/widgets/widgets.dart';
-import 'package:astrea/features/map/data/repositories/location_repository.dart';
-import 'package:astrea/features/map/presentation/screens/map_screen.dart';
 import 'package:astrea/features/onboarding/data/models/accessibility_profile.dart';
 
 class OnboardingSuccessScreen extends StatelessWidget {
@@ -163,15 +162,7 @@ class OnboardingSuccessScreen extends StatelessWidget {
               const SizedBox(height: AppSpacing.lg),
               AstreaButton.primary(
                 label: 'Commencer l\'exploration',
-                onPressed: () {
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute<void>(
-                      builder: (BuildContext context) => MapScreen(
-                        locationRepository: context.read<LocationRepository>(),
-                      ),
-                    ),
-                  );
-                },
+                onPressed: () => context.goNamed(AppRoute.map.name),
               ),
               if (onRestart != null) ...<Widget>[
                 const SizedBox(height: AppSpacing.s12),
