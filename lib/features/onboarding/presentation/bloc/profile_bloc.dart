@@ -20,6 +20,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     on<ProfilePreviousStepRequested>(_onPreviousStepRequested);
     on<ProfileSubmitted>(_onSubmitted);
     on<ProfileResetRequested>(_onResetRequested);
+    on<ProfileLookupRequested>(_onLookupRequested);
   }
 
   final ProfileRepository _profileRepository;
@@ -191,7 +192,12 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
 
     try {
       await _profileRepository.saveProfile(profile);
-      emit(state.copyWith(status: ProfileSubmissionStatus.success));
+      emit(
+        state.copyWith(
+          status: ProfileSubmissionStatus.success,
+          lookupStatus: ProfileLookupStatus.found,
+        ),
+      );
     } catch (e) {
       emit(
         state.copyWith(
@@ -207,5 +213,27 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     Emitter<ProfileState> emit,
   ) {
     emit(const ProfileState());
+  }
+
+  Future<void> _onLookupRequested(
+    ProfileLookupRequested event,
+    Emitter<ProfileState> emit,
+  ) async {
+    emit(state.copyWith(lookupStatus: ProfileLookupStatus.loading));
+    try {
+      final AccessibilityProfile? profile = await _profileRepository
+          .getProfile();
+      emit(
+        state.copyWith(
+          lookupStatus: profile == null
+              ? ProfileLookupStatus.missing
+              : ProfileLookupStatus.found,
+        ),
+      );
+    } on Object {
+      // A failed lookup is treated as "no profile": the onboarding is the
+      // safe path and rebuilds it.
+      emit(state.copyWith(lookupStatus: ProfileLookupStatus.missing));
+    }
   }
 }

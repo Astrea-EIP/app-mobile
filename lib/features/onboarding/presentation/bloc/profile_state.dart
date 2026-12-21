@@ -3,10 +3,23 @@ import 'package:astrea/features/onboarding/data/models/accessibility_profile.dar
 
 enum ProfileSubmissionStatus { initial, loading, success, failure }
 
+/// Whether the signed-in user already has a saved accessibility profile.
+enum ProfileLookupStatus {
+  /// Not looked up yet (no signed-in user, or lookup not started).
+  unknown,
+  loading,
+  found,
+  missing;
+
+  /// The lookup has an answer: [found] or [missing].
+  bool get isResolved => this == found || this == missing;
+}
+
 class ProfileState extends Equatable {
   const ProfileState({
     this.currentStep = 0,
     this.status = ProfileSubmissionStatus.initial,
+    this.lookupStatus = ProfileLookupStatus.unknown,
     this.mobilityType,
     this.widthCm,
     this.lengthCm,
@@ -17,6 +30,7 @@ class ProfileState extends Equatable {
 
   final int currentStep;
   final ProfileSubmissionStatus status;
+  final ProfileLookupStatus lookupStatus;
   final MobilityType? mobilityType;
   final double? widthCm;
   final double? lengthCm;
@@ -91,6 +105,7 @@ class ProfileState extends Equatable {
   ProfileState copyWith({
     int? currentStep,
     ProfileSubmissionStatus? status,
+    ProfileLookupStatus? lookupStatus,
     Object? mobilityType = _undefined,
     Object? widthCm = _undefined,
     Object? lengthCm = _undefined,
@@ -102,6 +117,7 @@ class ProfileState extends Equatable {
     return ProfileState(
       currentStep: currentStep ?? this.currentStep,
       status: status ?? this.status,
+      lookupStatus: lookupStatus ?? this.lookupStatus,
       mobilityType: mobilityType == _undefined
           ? this.mobilityType
           : mobilityType as MobilityType?,
@@ -119,6 +135,7 @@ class ProfileState extends Equatable {
   List<Object?> get props => <Object?>[
     currentStep,
     status,
+    lookupStatus,
     mobilityType,
     widthCm,
     lengthCm,
