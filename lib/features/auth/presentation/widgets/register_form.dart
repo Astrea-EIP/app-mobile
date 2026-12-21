@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:astrea/core/consent_texts.dart';
 import 'package:astrea/core/theme/app_theme.dart';
 import 'package:astrea/core/widgets/widgets.dart';
 import 'package:astrea/features/auth/presentation/auth_validators.dart';
@@ -20,10 +21,6 @@ class RegisterForm extends StatefulWidget {
 }
 
 class _RegisterFormState extends State<RegisterForm> {
-  static const String _consentLabel =
-      "J'accepte que ma localisation et mon profil de mobilité soient "
-      'traités pour calculer mes itinéraires. En savoir plus';
-
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
@@ -120,7 +117,7 @@ class _RegisterFormState extends State<RegisterForm> {
                   validator: AuthValidators.birthDate,
                 ),
                 AuthConsentCheckbox(
-                  label: _consentLabel,
+                  label: ConsentTexts.agreement,
                   value: _consentGiven,
                   enabled: !busy,
                   errorText: _showConsentError

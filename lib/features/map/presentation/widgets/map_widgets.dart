@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:astrea/core/theme/app_theme.dart';
 
-/// White card with the brand gradient stripe on its left edge (Figma).
+/// White card with the brand gradient stripe on its left edge (Figma). Its
+/// strong border keeps the panel outline at 3:1 (WCAG 1.4.11).
 class GradientAccentCard extends StatelessWidget {
   const GradientAccentCard({required this.child, super.key});
 
@@ -15,7 +16,7 @@ class GradientAccentCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: AppColors.borderStrong),
       ),
       child: Stack(
         children: <Widget>[
