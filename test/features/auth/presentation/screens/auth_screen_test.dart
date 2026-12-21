@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../test_account.dart';
-import 'package:astrea/core/theme/app_theme.dart';
+import '../../../map/fake_location_repository.dart';
 import 'package:astrea/features/auth/data/repositories/auth_repository.dart';
 import 'package:astrea/features/auth/data/storage/token_storage.dart';
-import 'package:astrea/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:astrea/features/auth/presentation/bloc/auth_event.dart';
-import 'package:astrea/features/auth/presentation/screens/auth_gate.dart';
 import 'package:astrea/features/onboarding/data/repositories/profile_repository.dart';
-import 'package:astrea/features/onboarding/presentation/bloc/profile_bloc.dart';
+import 'package:astrea/main.dart';
 
 void main() {
   late InMemoryTokenStorage storage;
@@ -18,7 +14,7 @@ void main() {
     storage = InMemoryTokenStorage();
   });
 
-  Future<void> pumpGate(WidgetTester tester) async {
+  Future<void> pumpApp(WidgetTester tester) async {
     tester.view.physicalSize = const Size(780, 1800);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(() {
@@ -26,9 +22,6 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    final MockProfileRepository profileRepository = MockProfileRepository(
-      simulatedDelay: Duration.zero,
-    );
     final MockAuthRepository authRepository = MockAuthRepository(
       simulatedDelay: Duration.zero,
     );
@@ -37,29 +30,12 @@ void main() {
       () => authRepository.register(TestAccount.registration),
     );
     await tester.pumpWidget(
-      RepositoryProvider<ProfileRepository>.value(
-        value: profileRepository,
-        child: MultiBlocProvider(
-          providers: <BlocProvider<dynamic>>[
-            BlocProvider<AuthBloc>(
-              create: (_) => AuthBloc(
-                authRepository: authRepository,
-                tokenStorage: storage,
-              )..add(const AuthStarted()),
-            ),
-            BlocProvider<ProfileBloc>(
-              create: (_) => ProfileBloc(
-                profileRepository: MockProfileRepository(
-                  simulatedDelay: Duration.zero,
-                ),
-              ),
-            ),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: const AuthGate(),
-          ),
-        ),
+      MyApp(
+        profileRepository: MockProfileRepository(simulatedDelay: Duration.zero),
+        locationRepository: FakeLocationRepository(),
+        authRepository: authRepository,
+        tokenStorage: storage,
+        minSplashDuration: Duration.zero,
       ),
     );
     await tester.pumpAndSettle();
@@ -71,7 +47,7 @@ void main() {
 
   group('login', () {
     testWidgets('matches the Figma content', (WidgetTester tester) async {
-      await pumpGate(tester);
+      await pumpApp(tester);
 
       expect(find.text('Astrea'), findsOneWidget);
       expect(find.text('Mobilité accessible, simplifiée'), findsOneWidget);
@@ -91,7 +67,7 @@ void main() {
     testWidgets('lays out like the 390 px Figma frame', (
       WidgetTester tester,
     ) async {
-      await pumpGate(tester);
+      await pumpApp(tester);
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       await tester.pumpAndSettle();
@@ -126,7 +102,7 @@ void main() {
     testWidgets('validates empty fields without calling the API', (
       WidgetTester tester,
     ) async {
-      await pumpGate(tester);
+      await pumpApp(tester);
 
       await tester.tap(find.widgetWithText(ElevatedButton, 'Se connecter'));
       await tester.pumpAndSettle();
@@ -141,7 +117,7 @@ void main() {
     testWidgets('shows an error state on invalid credentials', (
       WidgetTester tester,
     ) async {
-      await pumpGate(tester);
+      await pumpApp(tester);
 
       await enter(tester, 'Adresse e-mail', TestAccount.email);
       await enter(tester, 'Mot de passe', 'mauvais-mot-de-passe');
@@ -155,7 +131,7 @@ void main() {
 
     testWidgets('logs in with valid credentials, stores the token and opens '
         'the main app', (WidgetTester tester) async {
-      await pumpGate(tester);
+      await pumpApp(tester);
 
       await enter(tester, 'Adresse e-mail', TestAccount.email);
       await enter(tester, 'Mot de passe', TestAccount.password);
@@ -169,7 +145,7 @@ void main() {
     testWidgets('the error clears when switching tab', (
       WidgetTester tester,
     ) async {
-      await pumpGate(tester);
+      await pumpApp(tester);
       await enter(tester, 'Adresse e-mail', TestAccount.email);
       await enter(tester, 'Mot de passe', 'nope');
       await tester.tap(find.widgetWithText(ElevatedButton, 'Se connecter'));
@@ -185,7 +161,7 @@ void main() {
 
   group('register', () {
     Future<void> openRegister(WidgetTester tester) async {
-      await pumpGate(tester);
+      await pumpApp(tester);
       await tester.tap(find.text('Créer un compte'));
       await tester.pumpAndSettle();
     }

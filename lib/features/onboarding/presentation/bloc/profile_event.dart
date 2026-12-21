@@ -101,3 +101,8 @@ class ProfileSubmitted extends ProfileEvent {
 class ProfileResetRequested extends ProfileEvent {
   const ProfileResetRequested();
 }
+
+/// Looks up whether the signed-in user already has an accessibility profile.
+class ProfileLookupRequested extends ProfileEvent {
+  const ProfileLookupRequested();
+}

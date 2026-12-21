@@ -25,6 +25,7 @@ Le projet adopte une organisation **Feature-First / Clean Architecture** modulai
 lib/
 ├── core/
 │   ├── network/                # Client HTTP Astrea (token anonyme) et constantes d'API
+│   ├── router/                 # Navigation centralisée (go_router) : routes typées et garde
 │   ├── theme/                  # Fondations Figma, design tokens, typographie, accessibilité
 │   ├── widgets/                # Composants transversaux partagés
 │   └── consent_texts.dart      # Libellés du consentement (accord, retrait) partagés entre les écrans
@@ -36,7 +37,7 @@ lib/
 │   │   │   └── storage/        # TokenStorage (contrat), SecureTokenStorage & InMemoryTokenStorage
 │   │   └── presentation/
 │   │       ├── bloc/           # AuthBloc, événements, états
-│   │       ├── screens/        # AuthScreen (connexion / inscription) et AuthGate (redirection)
+│   │       ├── screens/        # AuthScreen (connexion / inscription) et SplashScreen
 │   │       └── widgets/        # Formulaires, en-tête logo, bandeau d'erreur, case de consentement
 │   ├── itinerary/              # Calcul d'itinéraire via l'API backend
 │   │   └── data/
@@ -45,14 +46,15 @@ lib/
 │   ├── map/                    # Carte de base (maplibre_gl, style vectoriel CARTO Positron comme le prototype) centrée sur la position (geolocator)
 │   │   ├── data/               # UserLocation, LocationException, LocationRepository (contrat) & GeolocatorLocationRepository
 │   │   └── presentation/       # MapBloc (permission, GPS, position), MapScreen, écrans de repli et alertes de carte (MapAlert)
-│   └── onboarding/             # Module profil d'accessibilité utilisateur
-│       ├── data/
-│       │   ├── models/         # Modèles de données immuables & validation métier
-│       │   └── repositories/   # Contrat, implémentation HTTP & mock
-│       └── presentation/
-│           ├── bloc/           # Gestion de l'état (BLoC, événements, états)
-│           ├── screens/        # Écrans PageView et écran de confirmation
-│           └── widgets/        # Composants visuels atomiques & accessibles
+│   ├── onboarding/             # Module profil d'accessibilité utilisateur
+│   │   ├── data/
+│   │   │   ├── models/         # Modèles de données immuables & validation métier
+│   │   │   └── repositories/   # Contrat, implémentation HTTP & mock
+│   │   └── presentation/
+│   │       ├── bloc/           # Gestion de l'état (BLoC, événements, états)
+│   │       ├── screens/        # Écrans PageView et écran de confirmation
+│   │       └── widgets/        # Composants visuels atomiques & accessibles
+│   └── settings/               # Paramètres (écran provisoire en attendant leur contenu)
 └── main.dart                   # Point d'entrée de l'application & injection de dépendances
 ```
 
@@ -110,6 +112,35 @@ Non renseignés pour l'instant car non collectés par l'onboarding : `physical_s
 
 ---
 
+## Navigation (`core/router/`)
+
+La navigation est centralisée avec [`go_router`](https://pub.dev/packages/go_router) : aucun écran ne pousse de route à la main (`Navigator.push`), et `main.dart` branche le routeur via `MaterialApp.router`.
+
+- **`AppRoute`** (`app_routes.dart`) : énumération de toutes les routes, seule source des chemins et des noms. On navigue par nom typé, jamais par chaîne : `context.goNamed(AppRoute.map.name)`.
+
+| Route | Chemin | Écran |
+|---|---|---|
+| `splash` | `/splash` | `SplashScreen` (session et profil en cours de résolution) |
+| `auth` | `/auth` | `AuthScreen` |
+| `onboarding` | `/onboarding` | `OnboardingScreen` |
+| `map` | `/map` | `MapScreen` |
+| `settings` | `/settings` | `SettingsScreen` (provisoire) |
+
+- **`AppRouter`** (`app_router.dart`) : crée le `GoRouter` et sa **garde** (`redirect`). Elle déduit l'écran à afficher de l'état de la session (`AuthBloc`) et du profil (`ProfileBloc`), et se réévalue à chaque changement de l'un d'eux : une déconnexion ou une session expirée ramène toujours à l'écran d'accès, sans route obsolète dans la pile.
+
+| Situation | Destination |
+|---|---|
+| Splash affiché depuis moins de 0,8 s (`minSplashDuration`), ou token en cours de vérification | `/splash` |
+| Non connecté (`unauthenticated`, `submitting`, `failure`) | `/auth` |
+| Connecté, profil en cours de recherche | `/splash` |
+| Connecté, sans profil | `/onboarding` |
+| Connecté avec profil, sur `/splash` ou `/auth` | `/map` |
+| Connecté avec profil, sur `/onboarding`, `/map` ou `/settings` | reste sur place (l'écran de succès de l'onboarding suit la soumission) |
+
+- **Synchronisation session → profil** (`main.dart`) : chaque nouvelle session déclenche `ProfileLookupRequested` ; une déconnexion déclenche `ProfileResetRequested`, pour ne jamais garder le profil de l'utilisateur précédent. « Connexion réussie. » y est aussi annoncé aux lecteurs d'écran.
+
+---
+
 ## Module Authentification (`features/auth/`)
 
 L'écran d'accès permet de **se connecter** ou de **créer un compte**, puis conserve la session entre deux lancements de l'application.
@@ -141,7 +172,7 @@ graph TD
 
 ```mermaid
 graph LR
-    UI[AuthScreen / AuthGate] -->|AuthLoginSubmitted / AuthRegisterSubmitted| Bloc[AuthBloc]
+    UI[AuthScreen / AppRouter] -->|AuthLoginSubmitted / AuthRegisterSubmitted| Bloc[AuthBloc]
     Bloc -->|login / register / restoreSession| Repo[AuthRepository]
     Bloc -->|write / read / delete| Store[TokenStorage]
     Bloc -->|AuthState| UI
@@ -154,7 +185,7 @@ graph LR
 
 ### Écrans (`features/auth/presentation/`)
 
-- **`AuthGate`** : racine de l'application, pilotée par l'état (aucune navigation manuelle). Affiche le splash pendant la vérification du token (0,8 s minimum, réglable via `minSplashDuration`), puis l'écran d'accès, ou l'accueil de l'utilisateur connecté : **la carte si un profil d'accessibilité existe, l'onboarding sinon**.
+- **`SplashScreen`** : splash en dégradé affiché par la route `/splash` pendant la vérification du token (0,8 s minimum, réglable via `minSplashDuration`) et la recherche du profil. Le choix de l'écran suivant revient à la garde du routeur (voir [Navigation](#navigation-corerouter)) : **la carte si un profil d'accessibilité existe, l'onboarding sinon**.
 - **`AuthScreen`** : un seul écran, deux modes via `AstreaSegmentedControl`, fidèle aux frames Figma « Parcours 1 — Compte ».
   - *Se connecter* : e-mail, mot de passe, lien « Mot de passe oublié ? ».
   - *Créer un compte* : prénom et nom, e-mail, mot de passe, date de naissance (`JJ / MM / AAAA`, séparateurs ajoutés pendant la saisie), consentement au traitement de la localisation et du profil de mobilité.
@@ -217,11 +248,13 @@ graph LR
 - `ProfileNextStepRequested` : Avancement à l'étape suivante (validation préalable, saut automatique de l'étape dimensions pour les profils non-fauteuil).
 - `ProfilePreviousStepRequested` : Retour en arrière respectant le saut conditionnel.
 - `ProfileSubmitted` : Soumission du profil validé au repository.
-- `ProfileResetRequested` : Réinitialisation de l'état du profil (plus déclenchée par l'interface depuis la suppression du bouton de démonstration).
+- `ProfileResetRequested` : Réinitialisation de l'état du profil, déclenchée à la déconnexion.
+- `ProfileLookupRequested` : Recherche du profil existant de l'utilisateur connecté (une recherche en échec est traitée comme « pas de profil »).
 
 #### États (`ProfileState`)
 - `currentStep` : Index de l'étape courante (0: Mobilité, 1: Dimensions, 2: Préférences, 3: Récapitulatif).
 - `status` : Statut de soumission (`initial`, `loading`, `success`, `failure`).
+- `lookupStatus` : Existence d'un profil enregistré (`unknown`, `loading`, `found`, `missing`), lue par la garde du routeur. Une soumission réussie passe à `found`.
 - `isCurrentStepValid` : Validité temps réel pour activer/désactiver le bouton d'action principal.
 
 ---
@@ -277,7 +310,7 @@ Composants Figma « PanneauAlerteCarte » et « PastilleAlerte » : ils signalen
 
 ---
 
-## Stratégie de Tests (184 tests automatisés · 100% de réussite)
+## Stratégie de Tests (203 tests automatisés · 100% de réussite)
 
 La suite de tests automatisée couvre 100% de la chaîne de valeur :
 
@@ -285,7 +318,7 @@ La suite de tests automatisée couvre 100% de la chaîne de valeur :
 2. **Tests des Composants Réutilisables** (`test/core/widgets/astrea_widgets_test.dart`) : Comportement des boutons (primary, outlined, secondary, text, loading, disabled), tuiles de toggle, cartes sélectionnables, barre de progression et AppBar. `test/core/consent_texts_test.dart` vérifie les libellés du consentement.
 3. **Tests Unitaires Modèles** (`test/features/onboarding/data/models/accessibility_profile_test.dart`) : Sérialisation JSON, valeurs limites des dimensions, égalité immuable.
 4. **Tests Unitaires Repository** (`test/features/onboarding/data/repositories/profile_repository_test.dart`) : Persistance en mémoire et gestion des erreurs de communication.
-5. **Tests Unitaires BLoC** (`test/features/onboarding/presentation/bloc/profile_bloc_test.dart`) : Transitions d'état, validation conditionnelle et flux d'erreurs.
+5. **Tests Unitaires BLoC** (`test/features/onboarding/presentation/bloc/profile_bloc_test.dart`) : Transitions d'état, validation conditionnelle, flux d'erreurs et recherche du profil existant.
 6. **Tests de Composants Métier** (`test/features/onboarding/presentation/widgets/`) :
    - `onboarding_progress_bar_test.dart` : Rendu du dégradé continu et des segments.
    - `mobility_type_card_test.dart` : Rendu des cartes, pastilles et sélection.
@@ -303,9 +336,10 @@ La suite de tests automatisée couvre 100% de la chaîne de valeur :
    - `data/repositories/auth_repository_test.dart` : connexion, mauvais mot de passe, e-mail inconnu, inscription (casse de l'e-mail), doublon, restauration d'un token après redémarrage, token expiré ou mal formé.
    - `presentation/auth_validators_test.dart` : règles de validation et longueurs du contrat (nom 1-80, e-mail ≤ 254, mot de passe 8-128), dates impossibles, du jour ou futures, formatage `JJ / MM / AAAA`.
    - `presentation/bloc/auth_bloc_test.dart` : démarrage avec et sans token, token invalide supprimé, panne technique, connexion, inscription, erreurs, déconnexion locale même si l'API échoue.
-   - `presentation/screens/auth_screen_test.dart` : contenu fidèle à la maquette, écarts de mise en page (champs de 48 dp, espacement de 12 dp), erreurs de validation, identifiants invalides, connexion et inscription complètes jusqu'à l'onboarding, changement d'onglet.
+   - `presentation/screens/auth_screen_test.dart` (application complète avec son routeur) : contenu fidèle à la maquette, écarts de mise en page (champs de 48 dp, espacement de 12 dp), erreurs de validation, identifiants invalides, connexion et inscription complètes jusqu'à l'onboarding, changement d'onglet.
    - `test/widget_test.dart` : démarrage sur l'écran de connexion sans token, saut de la connexion avec un token valide.
 10. **Tests des Alertes de Carte** (`test/features/map/presentation/widgets/map_alert_test.dart`) : contenu de chaque type, actions facultatives masquées, annonce et ordre de lecture, bordure contrastée et cibles de 48 dp, réduction en pastille et réouverture avec le focus, transition supprimée quand les animations sont réduites.
+11. **Tests Navigation** (`test/core/router/app_router_test.dart`) : unicité des chemins et noms de `AppRoute`, toutes les décisions de la garde, durée minimale du splash, ouverture de la carte avec un profil, navigation par nom vers les paramètres et retour, routes protégées inaccessibles déconnecté, passage de l'onboarding à la carte, retour à l'écran d'accès à la déconnexion.
 
 ```bash
 # Exécution de la suite de tests
