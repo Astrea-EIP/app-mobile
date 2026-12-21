@@ -472,6 +472,7 @@ void main() {
       final AccessibilityProfile? saved = await repository.getProfile();
       expect(saved, isNotNull);
       expect(saved!.mobilityType, equals(MobilityType.pedestrian));
+      expect(bloc.state.lookupStatus, equals(ProfileLookupStatus.found));
     });
 
     test('ProfileSubmitted emits failure when repository throws', () async {
@@ -597,6 +598,75 @@ void main() {
                 s.status == ProfileSubmissionStatus.initial,
           ),
         ),
+      );
+    });
+
+    test('initial lookup status is unknown', () {
+      expect(bloc.state.lookupStatus, equals(ProfileLookupStatus.unknown));
+      expect(bloc.state.lookupStatus.isResolved, isFalse);
+    });
+
+    test('ProfileLookupRequested reports a missing profile', () async {
+      bloc.add(const ProfileLookupRequested());
+
+      await expectLater(
+        bloc.stream.map((ProfileState s) => s.lookupStatus),
+        emitsInOrder(<ProfileLookupStatus>[
+          ProfileLookupStatus.loading,
+          ProfileLookupStatus.missing,
+        ]),
+      );
+      expect(bloc.state.lookupStatus.isResolved, isTrue);
+    });
+
+    test('ProfileLookupRequested reports an existing profile', () async {
+      await repository.saveProfile(
+        const AccessibilityProfile(
+          mobilityType: MobilityType.pedestrian,
+          preferences: RoutePreferences(),
+        ),
+      );
+
+      bloc.add(const ProfileLookupRequested());
+
+      await expectLater(
+        bloc.stream.map((ProfileState s) => s.lookupStatus),
+        emitsInOrder(<ProfileLookupStatus>[
+          ProfileLookupStatus.loading,
+          ProfileLookupStatus.found,
+        ]),
+      );
+    });
+
+    test('ProfileLookupRequested treats a failed lookup as missing', () async {
+      final ProfileBloc failingBloc = ProfileBloc(
+        profileRepository: MockProfileRepository(
+          simulatedDelay: Duration.zero,
+          shouldFail: true,
+        ),
+      );
+
+      failingBloc.add(const ProfileLookupRequested());
+
+      await expectLater(
+        failingBloc.stream.map((ProfileState s) => s.lookupStatus),
+        emitsThrough(ProfileLookupStatus.missing),
+      );
+      await failingBloc.close();
+    });
+
+    test('ProfileResetRequested forgets the looked up profile', () async {
+      bloc.add(const ProfileLookupRequested());
+      await expectLater(
+        bloc.stream.map((ProfileState s) => s.lookupStatus),
+        emitsThrough(ProfileLookupStatus.missing),
+      );
+
+      bloc.add(const ProfileResetRequested());
+
+      await expectLater(
+        bloc.stream.map((ProfileState s) => s.lookupStatus),
+        emits(ProfileLookupStatus.unknown),
       );
     });
   });
